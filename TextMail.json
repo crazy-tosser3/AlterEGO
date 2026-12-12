@@ -1,0 +1,824 @@
+{
+  "id": "WCTBRYbZlnbNTtpy",
+  "name": "TextMail_Buisness",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "textmail",
+        "authentication": "headerAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        336
+      ],
+      "id": "9ae683c8-17b0-4614-8e0c-c4074cfe0490",
+      "name": "Telegram Webhook",
+      "webhookId": "e3138b1a-6292-4de3-a18f-5d56bc0bbcc2",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "TextMailHeaderAuth",
+          "name": "TextMail Telegram Webhook"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "id": "c1",
+                    "leftValue": "={{ !!($json.body.business_message?.text || $json.body.business_message?.photo?.length || $json.body.business_message?.voice || $json.body.business_message?.audio || $json.body.business_message?.video || $json.body.business_message?.video_note) && !!$json.body.business_message?.business_connection_id && !!$json.body.business_message?.from?.id && !$json.body.business_message.from.is_bot && !$json.body.business_message.sender_business_bot && String($json.body.business_message.from.id) !== String($env.OWNER_ID) }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "business_message"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "id": "c2",
+                    "leftValue": "={{ String($json.body.message?.from?.id) === String($env.OWNER_ID) && ($json.body.message?.text || '').startsWith('/setstyle') }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "setstyle"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "id": "c3",
+                    "leftValue": "={{ String($json.body.message?.from?.id) === String($env.OWNER_ID) && ($json.body.message?.text || '').startsWith('/style') }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "showstyle"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        320,
+        528
+      ],
+      "id": "8c5acd0b-1cfa-46ea-9f2f-1b79e438326e",
+      "name": "Route Update"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT (SELECT style FROM textmail_style WHERE id = 1) AS style;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        544,
+        80
+      ],
+      "id": "60ac398b-29f7-49ed-8162-d2cfc037aad7",
+      "name": "Load Style",
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "qZZh4AiQqnu4xAaS",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.prompt }}",
+        "options": {
+          "systemMessage": "={{ \"Ты отвечаешь в Telegram от имени владельца аккаунта. Собеседник должен считать, что пишет напрямую человеку.\\n\\nПравила:\\n- Пиши строго в стиле владельца, описанном ниже: тон, длина, лексика, пунктуация, эмодзи.\\n- Отвечай только готовым текстом сообщения, без пояснений, кавычек и пометок.\\n- Не выдумывай факты, обещания, встречи, суммы и личные данные. Если не знаешь ответ или нужен выбор владельца — ответь нейтрально в его стиле (например, что ответишь позже).\\n- Не сообщай, что ты ИИ, если только тебя прямо не спросили; в этом случае не лги.\\n- Пиши на языке собеседника.\\n\\nОписание стиля владельца:\\n\" + ($('Load Style').item.json.style || 'Пиши коротко, дружелюбно и по-человечески, без официоза.') }}",
+          "passthroughBinaryImages": true
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        2352,
+        -384
+      ],
+      "id": "e28d2f6d-d38b-496e-a825-60affbf3b444",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "minimax-m4",
+          "mode": "list",
+          "cachedResultName": "minimax-m4"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatCustomEndpoint",
+      "typeVersion": 1,
+      "position": [
+        2336,
+        -96
+      ],
+      "id": "adeacf4a-ba2f-4959-aec2-63ed41288180",
+      "name": "LLM",
+      "credentials": {
+        "customModelEndpointApi": {
+          "id": "DA71JdSVlF00Iytj",
+          "name": "Custom Model Endpoint account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Telegram Webhook').item.json.body.business_message.chat.id }}",
+        "tableName": "TextMailMEM",
+        "contextWindowLength": 10
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
+      "typeVersion": 1.4,
+      "position": [
+        2512,
+        16
+      ],
+      "id": "40935a45-ef0b-46e1-ad88-23476ad3cc04",
+      "name": "Postgres Chat Memory",
+      "credentials": {
+        "postgres": {
+          "id": "qZZh4AiQqnu4xAaS",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://searxng:8080/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('parameters0_Value', ``, 'string') }}"
+            },
+            {
+              "name": "format",
+              "value": "json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.5,
+      "position": [
+        2768,
+        160
+      ],
+      "id": "83cfb49f-6c44-4221-957a-818280429391",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TG_BOT_TOKEN }}/sendMessage",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ business_connection_id: $('Telegram Webhook').item.json.body.business_message.business_connection_id, chat_id: $('Telegram Webhook').item.json.body.business_message.chat.id, text: $json.output }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2864,
+        -112
+      ],
+      "id": "3cbd98ce-110b-4fe7-aa6d-d0fccb2e67e2",
+      "name": "Reply to Business Chat"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO textmail_style (id, style) VALUES (1, $1) ON CONFLICT (id) DO UPDATE SET style = EXCLUDED.style, updated_at = now();",
+        "options": {
+          "queryReplacement": "={{ [ $json.body.message.text.replace(/^\\/setstyle(@\\w+)?\\s*/, '') ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        544,
+        576
+      ],
+      "id": "aeeb06b3-29db-4722-aaf8-633d752b326a",
+      "name": "Save Style",
+      "credentials": {
+        "postgres": {
+          "id": "qZZh4AiQqnu4xAaS",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TG_BOT_TOKEN }}/sendMessage",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ chat_id: $('Telegram Webhook').item.json.body.message.chat.id, text: 'Стиль общения сохранён. Проверить: /style' }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        656
+      ],
+      "id": "2ff6e095-9748-4815-ae2e-4efd8117ee69",
+      "name": "Confirm Style Saved"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT (SELECT style FROM textmail_style WHERE id = 1) AS style;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        544,
+        880
+      ],
+      "id": "0a39f2c3-7992-4008-b0d6-d60be5ba9ff2",
+      "name": "Load Style (cmd)",
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "qZZh4AiQqnu4xAaS",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TG_BOT_TOKEN }}/sendMessage",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ chat_id: $('Telegram Webhook').item.json.body.message.chat.id, text: 'Текущий стиль:\\n\\n' + ($json.style || 'не задан. Отправь: /setstyle <описание твоего стиля>') }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        896,
+        944
+      ],
+      "id": "c12be263-003d-4d40-99fe-1b0cb0054205",
+      "name": "Send Style"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        96,
+        1088
+      ],
+      "id": "65ca61e7-b036-402d-a495-c6b87175b437",
+      "name": "Setup (run once)"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "CREATE TABLE IF NOT EXISTS textmail_style (id int PRIMARY KEY, style text NOT NULL, updated_at timestamptz DEFAULT now());",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        320,
+        1216
+      ],
+      "id": "82306a1d-f0ee-4aaa-941d-254b77ea4111",
+      "name": "Create Style Table",
+      "credentials": {
+        "postgres": {
+          "id": "qZZh4AiQqnu4xAaS",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TG_BOT_TOKEN }}/setWebhook",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ url: $env.PUBLIC_WEBHOOK_URL, secret_token: $env.TG_WEBHOOK_SECRET, allowed_updates: ['message', 'business_message'] }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        544,
+        1344
+      ],
+      "id": "eaa86493-d8ed-4b48-b841-0bbd034c7766",
+      "name": "Set Webhook (business updates)"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const m = $('Telegram Webhook').first().json.body.business_message;\nconst limit = 20 * 1024 * 1024;\nconst usable = f => f?.file_id && !(f.file_size > limit);\nconst caption = m.caption ? `\\nПодпись собеседника: ${m.caption}` : '';\nlet route = 'plain', file, prompt, unavailable;\nif (m.text) {\n  prompt = m.text;\n} else if (m.photo?.length) {\n  file = m.photo.filter(usable).sort((a,b) => b.width*b.height - a.width*a.height)[0];\n  route = file ? 'image' : 'plain';\n  prompt = 'Собеседник прислал фото. Ответь с учётом изображения.' + caption;\n  unavailable = 'Фото недоступно.';\n} else {\n  const video = m.video || m.video_note;\n  const media = video || m.voice || m.audio;\n  unavailable = video ? 'Видео недоступно.' : 'Аудио не удалось распознать.';\n  if (usable(media) && (media.duration ?? 0) <= 180) {\n    route = video ? 'video' : 'speech'; file = media;\n    prompt = (video ? 'Собеседник прислал видео.' : 'Собеседник прислал аудио.') + caption;\n  } else if (video && usable(video.thumbnail)) {\n    route = 'image'; file = video.thumbnail;\n    prompt = 'От видео доступна только миниатюра. Не делай выводов о звуке и событиях за пределами кадра.' + caption;\n  }\n}\nconst fallback = unavailable ? unavailable + ' Не придумывай содержание. Ответь на подпись, если она понятна, иначе попроси прислать суть текстом.' + caption : '';\nreturn {json: {route, fileId: file?.file_id || '', prompt: prompt && (file || m.text) ? prompt : fallback, fallback}};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        768,
+        80
+      ],
+      "id": "1d91c4b5-3d96-4b3d-9e88-e2df7142d987",
+      "name": "Prepare Message",
+      "notes": "Фото → JPEG. Видео и кружки → расшифровка и до трёх кадров. Голос и аудио → расшифровка. Лимит: 180 с и 20 МБ."
+    },
+    {
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json.route === 'plain' ? 0 : 1 }}"
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        992,
+        80
+      ],
+      "id": "3b623370-9738-4816-9acb-96948efb2a18",
+      "name": "Need Telegram File?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TG_BOT_TOKEN }}/getFile",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "file_id",
+              "value": "={{ $json.fileId }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1216,
+        160
+      ],
+      "id": "a5ca7076-df43-4aee-97de-da042cb11a70",
+      "name": "Telegram getFile",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.telegram.org/file/bot{{ $env.TG_BOT_TOKEN }}/{{ $json.result.file_path }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        160
+      ],
+      "id": "4d73646d-5339-407c-a81f-d13915b76f25",
+      "name": "Download Telegram File",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $('Prepare Message').first().json.route === 'image' ? 0 : 1 }}"
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1664,
+        160
+      ],
+      "id": "3ee7933a-f6dc-44f8-953e-0284dc83cc03",
+      "name": "Image or Speech?"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const data = $input.item.binary.data;\n// Telegram PhotoSize (photos and video thumbnails) is JPEG; the download\n// endpoint can label it as application/octet-stream.\nreturn {json: {prompt: $('Prepare Message').first().json.prompt}, binary: {data: {...data, mimeType: 'image/jpeg', fileName: 'telegram.jpg'}}};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1888,
+        -96
+      ],
+      "id": "a628063d-8a11-4a67-99ed-0c09c90b83f3",
+      "name": "Attach Telegram JPEG"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://speech:8000/{{ $('Prepare Message').first().json.route === 'video' ? 'video' : 'transcribe' }}",
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "data",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1888,
+        128
+      ],
+      "id": "d1ac5ebf-07ef-41cd-b9f6-89e58c1a7e34",
+      "name": "Transcribe Locally",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const message = $('Prepare Message').first().json;\nconst text = $json.text?.trim();\nconst video = message.route === 'video';\nconst jpeg = video && $json.jpeg;\nif (!text && !jpeg) return {json: {prompt: message.fallback}};\nlet prompt = message.prompt;\nif (video) {\n  prompt += jpeg\n    ? '\\nПриложены отдельные кадры слева направо по времени. Не додумывай происходящее между ними.'\n    : '\\nВидеоряд недоступен.';\n}\nprompt += text ? '\\nРасшифровка речи: ' + text : '\\nРечь не распознана.';\nconst item = {json: {prompt}};\nif (jpeg) item.binary = {data: {data: jpeg, mimeType: 'image/jpeg', fileName: 'frames.jpg'}};\nreturn item;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2176,
+        224
+      ],
+      "id": "68e352df-906a-4d86-ae55-1871b7e97c4c",
+      "name": "Use Transcript"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "return {json: {prompt: $('Prepare Message').first().json.fallback}};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        656
+      ],
+      "id": "b485ef1e-ca56-49d7-b43d-175a0fafb321",
+      "name": "Media Unavailable"
+    }
+  ],
+  "connections": {
+    "Telegram Webhook": {
+      "main": [
+        [
+          {
+            "node": "Route Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Update": {
+      "main": [
+        [
+          {
+            "node": "Load Style",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Save Style",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Load Style (cmd)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Style": {
+      "main": [
+        [
+          {
+            "node": "Prepare Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Reply to Business Chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres Chat Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Style": {
+      "main": [
+        [
+          {
+            "node": "Confirm Style Saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Style (cmd)": {
+      "main": [
+        [
+          {
+            "node": "Send Style",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Setup (run once)": {
+      "main": [
+        [
+          {
+            "node": "Create Style Table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Style Table": {
+      "main": [
+        [
+          {
+            "node": "Set Webhook (business updates)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Message": {
+      "main": [
+        [
+          {
+            "node": "Need Telegram File?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Need Telegram File?": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram getFile",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram getFile": {
+      "main": [
+        [
+          {
+            "node": "Download Telegram File",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Media Unavailable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Telegram File": {
+      "main": [
+        [
+          {
+            "node": "Image or Speech?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Media Unavailable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Image or Speech?": {
+      "main": [
+        [
+          {
+            "node": "Attach Telegram JPEG",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Transcribe Locally",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach Telegram JPEG": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transcribe Locally": {
+      "main": [
+        [
+          {
+            "node": "Use Transcript",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Media Unavailable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Use Transcript": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Media Unavailable": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "meta": null,
+  "nodeGroups": [],
+  "pinData": {},
+  "versionId": "07721a75-5246-44cd-8e40-c15aaac9ec82",
+  "tags": []
+}
